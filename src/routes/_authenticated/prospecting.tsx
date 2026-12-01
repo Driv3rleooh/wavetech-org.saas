@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Activity, AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck, ExternalLink, MapPin, Plus, Search, ShieldAlert, Trash2, Building2, Globe, Instagram, Facebook, MessageCircle, Utensils, Save } from "lucide-react";
+import { Activity, AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, MapPin, Search, ShieldAlert, Trash2, Building2, Globe, Instagram, Facebook, MessageCircle, Utensils } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -20,7 +20,6 @@ const definitions: { key: CheckKey; label: string }[] = [
   { key: "visual", label: "Identidade visual e fotos" },
 ];
 const blankChecks = (): CheckItem[] => definitions.map(item => ({ ...item, status: "verify", url: "", notes: "" }));
-const emptyForm = { name: "", segment: "", city: "", neighborhood: "", address: "", phone: "" };
 const statusLabel: Record<Status, string> = { present: "Encontrado", not_found: "Não identificado", issue: "Problema confirmado", verify: "A verificar" };
 const statusStyle: Record<Status, string> = { present: "bg-emerald-50 text-emerald-700", not_found: "bg-slate-100 text-slate-600", issue: "bg-rose-50 text-rose-700", verify: "bg-amber-50 text-amber-700" };
 
@@ -33,8 +32,6 @@ export const Route = createFileRoute("/_authenticated/prospecting")({
 function ProspectingPage() {
   const [items, setItems] = useState<Prospect[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [form, setForm] = useState(emptyForm);
-  const [checks, setChecks] = useState<CheckItem[]>(blankChecks());
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [filterCity, setFilterCity] = useState("");
@@ -144,17 +141,6 @@ function ProspectingPage() {
     opportunities: items.reduce((sum, item) => sum + item.checks.filter(check => check.status === "issue" || check.status === "not_found").length, 0),
   }), [items]);
 
-  const saveProspect = (event: FormEvent) => {
-    event.preventDefault();
-    if (!form.name.trim() || !form.city.trim()) { toast.error("Informe ao menos o nome do estabelecimento e a cidade."); return; }
-    const now = new Date().toISOString();
-    const nextItem: Prospect = { id: crypto.randomUUID(), ...form, name: form.name.trim(), city: form.city.trim(), checks, createdAt: now, updatedAt: now };
-    persist([nextItem, ...items]);
-    setSelected(nextItem.id);
-    setForm(emptyForm);
-    setChecks(blankChecks());
-    toast.success("Estabelecimento adicionado ao diagnóstico.");
-  };
   const updateCheck = (key: CheckKey, field: "status" | "url" | "notes", value: string) => {
     if (!selectedItem) return;
     const nextChecks = selectedItem.checks.map(check => check.key === key ? { ...check, [field]: value } : check);
