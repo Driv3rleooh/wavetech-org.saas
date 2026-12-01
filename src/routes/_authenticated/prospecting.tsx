@@ -342,7 +342,8 @@ function ProspectingPage() {
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="text-xl font-bold">Histórico e lista de estabelecimentos</h2><p className="text-sm text-slate-500">As pesquisas e as marcações ficam salvas na sua conta.</p></div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="text-xs font-medium text-slate-600">Filtrar: <select value={leadFilter} onChange={e => setLeadFilter(e.target.value)} className="ml-1 h-9 rounded-lg border border-slate-200 bg-white px-2"><option value="all">Todos</option><option value="no_site">Sem site informado</option><option value="with_site">Com site</option><option value="with_phone">Com telefone</option><option value="opportunity">Possíveis oportunidades Wave</option></select></label>
               <label className="flex items-center gap-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={showRemoved} onChange={e => setShowRemoved(e.target.checked)} /> Mostrar removidos</label>
               <button onClick={() => void loadHistory()} className="inline-flex items-center gap-1 text-xs font-semibold text-[#1685b8] hover:underline"><RefreshCw className="size-3" /> Atualizar</button>
             </div>
