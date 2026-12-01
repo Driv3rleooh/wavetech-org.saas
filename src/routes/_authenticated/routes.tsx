@@ -86,6 +86,10 @@ function RoutesPage() {
   };
 
   const togglePlace = async (item: RoutePlace, checked: boolean) => {
+    if (checked && selected.length >= 10) {
+      toast.info("Para manter compatibilidade com o Google Maps, selecione até 10 estabelecimentos por rota.");
+      return;
+    }
     const current = searches.find(search => search.id === item.searchId);
     if (!current) return;
     const results = [...(current.results || [])];
@@ -104,8 +108,9 @@ function RoutesPage() {
     const target = index + direction;
     if (index < 0 || target < 0 || target >= currentOrder.length) return;
     [currentOrder[index], currentOrder[target]] = [currentOrder[target], currentOrder[index]];
+    const affectedIds = new Set(currentOrder.map(placeKey => places.find(entry => entry.key === placeKey)?.searchId).filter(Boolean) as string[]);
     const bySearch = new Map<string, Place[]>();
-    for (const search of searches) bySearch.set(search.id, [...(search.results || [])]);
+    for (const search of searches) if (affectedIds.has(search.id)) bySearch.set(search.id, [...(search.results || [])]);
     currentOrder.forEach((placeKey, order) => {
       const item = places.find(entry => entry.key === placeKey);
       if (!item) return;
@@ -116,7 +121,7 @@ function RoutesPage() {
   };
 
   const mapsUrl = useMemo(() => {
-    if (!selected.length) return "";
+    if (!selected.length || selected.length > 10) return "";
     const params = new URLSearchParams({ api: "1", destination: destinationOf(selected[selected.length - 1].place), travelmode: "driving" });
     if (origin.trim()) params.set("origin", origin.trim());
     const waypoints = selected.slice(0, -1).map(item => destinationOf(item.place));
