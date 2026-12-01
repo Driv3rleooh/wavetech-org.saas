@@ -2,11 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Activity, AlertTriangle, ArrowLeft, CheckCircle2, ClipboardCheck, ExternalLink, MapPin, Plus, Search, ShieldAlert, Trash2, Building2, Globe, Instagram, Facebook, MessageCircle, Utensils, Save } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 type Status = "present" | "not_found" | "issue" | "verify";
 type CheckKey = "google" | "website" | "instagram" | "facebook" | "whatsapp" | "menu" | "visual";
 type CheckItem = { key: CheckKey; label: string; status: Status; url: string; notes: string };
 type Prospect = { id: string; name: string; segment: string; city: string; neighborhood: string; address: string; phone: string; checks: CheckItem[]; createdAt: string; updatedAt: string };
+type SavedSearch = { id: string; location_query: string; search_terms: string[]; status: string; apify_run_id: string | null; dataset_id: string | null; result_count: number; results: any[]; error_message: string | null; max_charge_usd: number; created_at: string; completed_at: string | null };
 const STORAGE_KEY = "wave-prospeccao-v1";
 const definitions: { key: CheckKey; label: string }[] = [
   { key: "google", label: "Google / Perfil da empresa" },
@@ -37,14 +39,92 @@ function ProspectingPage() {
   const [query, setQuery] = useState("");
   const [filterCity, setFilterCity] = useState("");
   const [filterSegment, setFilterSegment] = useState("");
+  const [searchLocation, setSearchLocation] = useState("Campo Largo, Paraná, Brasil");
+  const [searchSegment, setSearchSegment] = useState("restaurantes");
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [searching, setSearching] = useState(false);
+  const db = supabase as any;
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) setItems(JSON.parse(saved) as Prospect[]);
     } catch { toast.error("Não foi possível carregar os diagnósticos salvos neste navegador."); }
+    void loadSavedSearches();
     setLoaded(true);
   }, []);
+
+  const loadSavedSearches = async () => {
+    const { data, error } = await db.from("wave_prospecting_searches").select("*").order("created_at", { ascending: false }).limit(50);
+    if (error) { toast.error("Não foi possível carregar o histórico de pesquisas."); return; }
+    setSavedSearches((data ?? []) as SavedSearch[]);
+  };
+
+  const updateSavedSearch = async (id: string, patch: Partial<SavedSearch>) => {
+    const { data, error } = await db.from("wave_prospecting_searches").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).select().single();
+    if (error) { toast.error("A pesquisa não pôde ser atualizada no histórico."); return null; }
+    setSavedSearches(current => current.map(item => item.id === id ? data as SavedSearch : item));
+    return data as SavedSearch;
+  };
+
+  const collectSearchResults = async (search: SavedSearch, waitForCompletion: boolean) => {
+    if (!search.apify_run_id) return;
+    const maxChecks = waitForCompletion ? 24 : 1;
+    for (let attempt = 0; attempt < maxChecks; attempt++) {
+      const response = await supabase.functions.invoke("wave-apify-prospecting", { body: { action: "status", runId: search.apify_run_id } });
+      if (response.error || !response.data?.ok) { toast.error(response.data?.error || response.error?.message || "Não foi possível consultar o andamento."); return; }
+      const status = String(response.data.status || "").toUpperCase();
+      if (status === "SUCCEEDED") {
+        const datasetId = response.data.datasetId || search.dataset_id;
+        if (!datasetId) { await updateSavedSearch(search.id, { status: "failed", error_message: "Execução terminou sem dataset." }); return; }
+        const resultResponse = await supabase.functions.invoke("wave-apify-prospecting", { body: { action: "results", datasetId } });
+        if (resultResponse.error || !resultResponse.data?.ok) {
+          await updateSavedSearch(search.id, { status: "failed", error_message: resultResponse.data?.error || resultResponse.error?.message || "Falha ao recuperar resultados." }); return;
+        }
+        const results = Array.isArray(resultResponse.data.results) ? resultResponse.data.results : [];
+        await updateSavedSearch(search.id, { status: "succeeded", dataset_id: datasetId, results, result_count: results.length, completed_at: new Date().toISOString(), error_message: null });
+        toast.success(results.length + " estabelecimentos salvos no histórico."); return;
+      }
+      if (["FAILED", "ABORTED", "TIMED-OUT"].includes(status)) {
+        await updateSavedSearch(search.id, { status: "failed", error_message: "A coleta terminou com status " + status + "." });
+        toast.error("A coleta não foi concluída. O registro ficou salvo no histórico."); return;
+      }
+      await updateSavedSearch(search.id, { status: "running", dataset_id: response.data.datasetId || search.dataset_id });
+      if (!waitForCompletion) { toast.info("Pesquisa ainda em andamento. Você pode voltar depois e retomar."); return; }
+      await new Promise(resolve => window.setTimeout(resolve, 5000));
+    }
+    toast.info("A pesquisa continua em andamento. Ficou salva; retome depois sem iniciar outra consulta.");
+  };
+
+  const startAutomatedSearch = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!searchLocation.trim() || !searchSegment.trim() || searching) return;
+    setSearching(true);
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) throw new Error("Entre novamente na Wave para iniciar a pesquisa.");
+      const { data: row, error: insertError } = await db.from("wave_prospecting_searches")
+        .insert({ user_id: authData.user.id, location_query: searchLocation.trim(), search_terms: [searchSegment.trim()], status: "queued", max_charge_usd: 0.50 }).select().single();
+      if (insertError) throw insertError;
+      const started = await supabase.functions.invoke("wave-apify-prospecting", { body: { action: "start", locationQuery: searchLocation.trim(), searchStringsArray: [searchSegment.trim()] } });
+      if (started.error || !started.data?.ok || !started.data.runId) {
+        await updateSavedSearch(row.id, { status: "failed", error_message: started.data?.error || started.error?.message || "Não foi possível iniciar a coleta." });
+        throw new Error(started.data?.error || started.error?.message || "Não foi possível iniciar a coleta.");
+      }
+      const saved = await updateSavedSearch(row.id, { status: "running", apify_run_id: started.data.runId, dataset_id: started.data.datasetId || null });
+      if (saved) await collectSearchResults(saved, true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Erro ao iniciar pesquisa.");
+    } finally {
+      await loadSavedSearches();
+      setSearching(false);
+    }
+  };
+
+  const resumeSavedSearch = async (search: SavedSearch) => {
+    await collectSearchResults(search, false);
+    await loadSavedSearches();
+  };
 
   const persist = (next: Prospect[]) => {
     setItems(next);
@@ -102,6 +182,24 @@ function ProspectingPage() {
 
   return <main className="min-h-[calc(100vh-3.5rem)] bg-[#f6f9fd] px-4 py-7 text-slate-800 sm:px-7 sm:py-10"><div className="mx-auto max-w-[1500px]">
     <div className="mb-7 flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#2998c9]">Inteligência comercial · Wave</p><h1 className="mt-2 text-3xl font-bold sm:text-4xl">Prospecção digital</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Encontre lacunas na presença digital dos estabelecimentos, registre evidências e identifique onde a Wave pode oferecer uma solução.</p></div><span className="inline-flex items-center gap-2 rounded-full border bg-white px-3 py-2 text-xs font-semibold text-slate-500"><ShieldAlert className="size-4 text-amber-600" /> Diagnóstico com revisão manual</span></div>
+    <section className="mb-7 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+      <div className="mb-4 flex items-center gap-3"><div className="rounded-xl bg-cyan-50 p-3 text-[#2998c9]"><Search className="size-5" /></div><div><h2 className="text-xl font-bold">Pesquisa automática no Google Maps</h2><p className="text-sm text-slate-500">Os resultados ficam salvos na sua conta para continuar as ligações depois.</p></div></div>
+      <form onSubmit={startAutomatedSearch} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <label className="text-sm font-medium">Cidade / região<input value={searchLocation} onChange={e=>setSearchLocation(e.target.value)} placeholder="Ex.: Campo Largo, Paraná, Brasil" className="mt-1 h-11 w-full rounded-lg border bg-white px-3" /></label>
+        <label className="text-sm font-medium">Segmento<input value={searchSegment} onChange={e=>setSearchSegment(e.target.value)} placeholder="Ex.: restaurantes" className="mt-1 h-11 w-full rounded-lg border bg-white px-3" /></label>
+        <button disabled={searching} className="mt-auto inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#20cbb6] via-[#2998d8] to-[#6554e8] px-5 text-sm font-semibold text-white disabled:opacity-60"><Search className="size-4" /> {searching?"Pesquisando...":"Pesquisar (até 3)"}</button>
+      </form>
+      <p className="mt-3 text-xs text-amber-800">Teste protegido: até 3 estabelecimentos e limite máximo de US$ 0,50 por execução. Cada nova pesquisa pode consumir créditos.</p>
+      <div className="mt-6 border-t pt-5">
+        <div className="mb-3 flex items-center justify-between gap-3"><h3 className="font-bold">Histórico de pesquisas</h3><button type="button" onClick={()=>void loadSavedSearches()} className="text-xs font-semibold text-[#2998c9] hover:underline">Atualizar histórico</button></div>
+        {savedSearches.length===0?<p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Suas pesquisas concluídas ou em andamento aparecerão aqui.</p>:<div className="space-y-3">{savedSearches.map(search=><article key={search.id} className="rounded-xl border border-slate-200 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><h4 className="font-semibold">{search.search_terms?.join(", ") || "Pesquisa"} · {search.location_query}</h4><p className="mt-1 text-xs text-slate-500">{new Date(search.created_at).toLocaleString("pt-BR")} · Limite US$ {Number(search.max_charge_usd).toFixed(2)}</p></div><span className={"rounded-full px-2.5 py-1 text-xs font-semibold " + (search.status==="succeeded"?"bg-emerald-50 text-emerald-700":search.status==="failed"?"bg-rose-50 text-rose-700":"bg-amber-50 text-amber-800")}>{search.status==="succeeded"?"Concluída":search.status==="failed"?"Falhou":search.status==="queued"?"Na fila":"Em andamento"}</span></div>
+          {search.error_message&&<p className="mt-2 text-sm text-rose-700">{search.error_message}</p>}
+          {search.status==="running"&&<button type="button" onClick={()=>void resumeSavedSearch(search)} className="mt-3 rounded-lg border px-3 py-2 text-xs font-semibold hover:bg-slate-50">Verificar / retomar sem nova cobrança</button>}
+          {search.status==="succeeded"&&<div className="mt-3 space-y-2"><p className="text-xs font-semibold text-slate-600">{search.result_count} estabelecimentos encontrados · resultados guardados</p>{(search.results||[]).map((place:any,index:number)=><div key={String(place.placeId||place.url||place.title||index)} className="rounded-lg bg-slate-50 p-3"><p className="font-semibold text-sm">{place.title||place.name||"Estabelecimento"}</p><p className="mt-1 text-xs text-slate-600">{[place.categoryName,place.address,place.city].filter(Boolean).join(" · ")}</p><div className="mt-2 flex flex-wrap gap-3 text-xs">{place.phone&&<a className="font-semibold text-[#1685b8] hover:underline" href={"tel:"+place.phone}>Ligar: {place.phone}</a>}{place.website&&<a className="font-semibold text-[#1685b8] hover:underline" href={place.website} target="_blank" rel="noreferrer">Site</a>}{place.url&&<a className="font-semibold text-[#1685b8] hover:underline" href={place.url} target="_blank" rel="noreferrer">Abrir no Maps</a>}</div></div>)}</div>}
+        </article>)}</div>}
+      </div>
+    </section>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Estabelecimentos" value={stats.total} tone="blue" /><Stat label="Problemas confirmados" value={stats.issues} tone="rose" /><Stat label="Oportunidades sinalizadas" value={stats.opportunities} tone="amber" /><Stat label="Itens a verificar / não identificados" value={stats.verify} tone="slate" /></div>
     <div className="mt-7 grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,.8fr)]">
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"><div className="mb-5 flex items-center gap-3"><div className="rounded-xl bg-cyan-50 p-3 text-[#2998c9]"><Plus className="size-5" /></div><div><h2 className="text-xl font-bold">Adicionar estabelecimento</h2><p className="text-sm text-slate-500">Cadastre os dados encontrados para iniciar a análise.</p></div></div>
