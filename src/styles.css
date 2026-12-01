@@ -41,29 +41,29 @@
 
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.97 0.012 80);
-  --foreground: oklch(0.22 0.02 40);
-  --card: oklch(0.995 0.005 80);
-  --card-foreground: oklch(0.22 0.02 40);
-  --popover: oklch(0.995 0.005 80);
-  --popover-foreground: oklch(0.22 0.02 40);
-  --primary: oklch(0.58 0.17 38);
-  --primary-foreground: oklch(0.98 0.01 80);
-  --secondary: oklch(0.92 0.025 80);
-  --secondary-foreground: oklch(0.22 0.02 40);
-  --muted: oklch(0.93 0.015 80);
-  --muted-foreground: oklch(0.5 0.02 50);
-  --accent: oklch(0.88 0.06 140);
-  --accent-foreground: oklch(0.25 0.04 140);
+  --background: oklch(0.99 0.004 245);
+  --foreground: oklch(0.24 0.025 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0.025 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0.025 255);
+  --primary: oklch(0.59 0.16 235);
+  --primary-foreground: oklch(0.99 0.004 245);
+  --secondary: oklch(0.95 0.018 235);
+  --secondary-foreground: oklch(0.27 0.04 250);
+  --muted: oklch(0.96 0.012 245);
+  --muted-foreground: oklch(0.51 0.025 255);
+  --accent: oklch(0.94 0.035 245);
+  --accent-foreground: oklch(0.3 0.06 250);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.87 0.02 70);
-  --input: oklch(0.87 0.02 70);
-  --ring: oklch(0.58 0.17 38);
+  --border: oklch(0.91 0.018 245);
+  --input: oklch(0.91 0.018 245);
+  --ring: oklch(0.59 0.16 235);
 }
 
 .ocean-experience { position: relative; isolation: isolate; min-height: 100vh; }
-.ocean-backdrop { position: fixed; inset: 3.5rem 0 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(180deg, #b8e9f0 0%, #62c5d4 35%, #087f9e 72%, #063b63 100%); }
+.ocean-backdrop { position: fixed; inset: 3.5rem 0 0; z-index: -1; overflow: hidden; pointer-events: none; background: #ffffff; }
 .ocean-sky { position: absolute; inset: 0 0 48%; background: linear-gradient(180deg, #d7f5f4, #7ed5df 72%, #5abacb); opacity: calc(1 - var(--ocean-progress, 0) * .56); transition: opacity .15s linear; }
 .ocean-horizon { position: absolute; top: 43%; left: -10%; width: 120%; height: 20%; border-radius: 50%; background: radial-gradient(ellipse, #e7ffff 0%, #8de1e4 28%, transparent 70%); filter: blur(18px); opacity: .48; }
 .ocean-water { position: absolute; left: -12%; width: 124%; border-radius: 48% 52% 0 0 / 18% 22% 0 0; transform: translate3d(0, calc(var(--ocean-progress, 0) * -7vh), 0); }
@@ -136,89 +136,15 @@
 }
 
 
-/* Photographic shoreline and natural wave motion */
+/* Wave authenticated workspace: clean white surfaces with subtle brand accents */
 .ocean-backdrop {
-  background-color: #087f91;
-  background-image:
-    linear-gradient(180deg, rgba(7, 44, 58, .04) 0%, rgba(4, 42, 54, .08) 58%, rgba(3, 35, 42, .12) 100%),
-    url("https://images.unsplash.com/photo-1761427299513-fa82374893b1?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000");
-  background-size: cover;
-  background-position: center 56%;
-  background-repeat: no-repeat;
-  isolation: isolate;
-}
-.ocean-backdrop::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
   background:
-    radial-gradient(ellipse at 72% 16%, rgba(255, 249, 219, .2), transparent 30%),
-    linear-gradient(115deg, transparent 34%, rgba(255,255,255,.07) 48%, transparent 62%);
-  background-size: 100% 100%, 220% 100%;
-  background-position: center, 180% 0;
-  animation: ocean-sun-glimmer 18s ease-in-out infinite alternate;
+    radial-gradient(ellipse at 8% 0%, rgba(74, 190, 220, .075), transparent 34%),
+    radial-gradient(ellipse at 92% 100%, rgba(91, 103, 230, .055), transparent 36%),
+    #ffffff;
 }
-.ocean-sky, .ocean-horizon, .ocean-water, .ocean-shore { display: none; }
-.ocean-foam {
-  position: absolute;
-  z-index: 1;
-  left: -18%;
-  top: 47%;
-  width: 136%;
-  height: 34%;
-  border: 0;
-  border-radius: 48% 52% 0 0 / 12% 16% 0 0;
-  background: linear-gradient(180deg, rgba(239,255,251,.16), rgba(207,250,244,.13) 14%, rgba(255,255,255,.04) 35%, transparent 68%);
-  filter: drop-shadow(0 -5px 12px rgba(246,255,251,.24));
-  transform: translate3d(-1%,0,0) scaleY(.94);
-  animation: ocean-wave-runup 10s cubic-bezier(.42,0,.58,1) infinite;
-}
-.ocean-foam::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 34px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 8% 55%, rgba(255,255,255,.95) 0 3px, transparent 8px),
-    radial-gradient(ellipse at 24% 42%, rgba(245,255,251,.9) 0 4px, transparent 11px),
-    radial-gradient(ellipse at 41% 58%, rgba(255,255,255,.92) 0 3px, transparent 9px),
-    radial-gradient(ellipse at 59% 40%, rgba(246,255,251,.9) 0 4px, transparent 10px),
-    radial-gradient(ellipse at 77% 56%, rgba(255,255,255,.92) 0 3px, transparent 9px),
-    radial-gradient(ellipse at 94% 43%, rgba(245,255,251,.9) 0 4px, transparent 10px);
-  background-size: 180px 34px, 210px 34px, 170px 34px, 200px 34px, 190px 34px, 160px 34px;
-  filter: blur(2px);
-  opacity: .9;
-}
-.ocean-foam::after {
-  content: "";
-  position: absolute;
-  left: -2%;
-  top: 12px;
-  width: 104%;
-  height: 40px;
-  border-radius: 50%;
-  background: repeating-radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.42) 0 2px, transparent 3px 13px);
-  filter: blur(5px);
-  opacity: .75;
-}
-@keyframes ocean-wave-runup {
-  0%, 100% { top: 47%; transform: translate3d(-1.5%,0,0) scaleY(.92); opacity: .78; }
-  34% { top: 55%; transform: translate3d(1%, -1vh,0) scaleY(1.12); opacity: 1; }
-  52% { top: 59%; transform: translate3d(2%, -1.5vh,0) scaleY(1.18); opacity: .96; }
-  78% { top: 51%; transform: translate3d(-1%,0,0) scaleY(1); opacity: .86; }
-}
-@keyframes ocean-sun-glimmer {
-  from { background-position: center, 180% 0; opacity: .55; }
-  to { background-position: center, -30% 0; opacity: .9; }
-}
-@media (max-width: 640px) {
-  .ocean-backdrop { opacity: .94; background-position: center 54%; }
-  .ocean-foam { height: 38%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ocean-backdrop::before, .ocean-foam { animation: none !important; }
-}
+.ocean-backdrop::before { display: none; }
+.ocean-foam { display: none; }
+.ocean-sky, .ocean-horizon, .ocean-water, .ocean-shore { display: none !important; }
+.ocean-content { background: transparent; }
+@media (max-width: 640px) { .ocean-backdrop { opacity: 1; } }
