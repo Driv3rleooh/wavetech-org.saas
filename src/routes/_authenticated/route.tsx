@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect, Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Home, BriefcaseBusiness, QrCode, Users, Search, UserRound, Menu, PanelLeftClose, PanelLeftOpen, MessageCircle, X } from "lucide-react";
+import { Home, BriefcaseBusiness, QrCode, Users, Search, Route as RouteIcon, UserRound, Menu, PanelLeftClose, PanelLeftOpen, MessageCircle, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 const navigation = [
@@ -9,6 +9,7 @@ const navigation = [
   { label: "Projetos", to: "/projects", icon: BriefcaseBusiness },
   { label: "Clientes", to: "/clients", icon: Users },
   { label: "Prospecção", to: "/prospecting", icon: Search },
+  { label: "Rotas", to: "/routes", icon: RouteIcon },
   { label: "Web Card", to: "/web-cards", icon: QrCode },
 ] as const;
 
