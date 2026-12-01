@@ -49,6 +49,26 @@ function radiusOf(search: SavedSearch) {
 function placeName(place: Place) {
   return String(place.title || place.name || "Estabelecimento sem nome");
 }
+function hasWebsite(place: Place) {
+  return Boolean(String(place.website || "").trim());
+}
+function isWaveOpportunity(place: Place) {
+  return !hasWebsite(place) && Boolean(place.phone);
+}
+function placeRating(place: Place) {
+  const value = Number(place.totalScore ?? place.rating);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+function reviewCount(place: Place) {
+  const value = Number(place.reviewsCount ?? place.reviewsCountText);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+function businessCondition(place: Place) {
+  if (place.permanentlyClosed) return "Fechado permanentemente";
+  if (place.temporarilyClosed) return "Fechado temporariamente";
+  if (place.permanentlyClosed === false || place.temporarilyClosed === false) return "Aberto / não indicado como fechado";
+  return null;
+}
 function phoneDigits(phone: string) {
   return phone.replace(/\\D/g, "");
 }
@@ -61,6 +81,7 @@ function ProspectingPage() {
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [searching, setSearching] = useState(false);
   const [showRemoved, setShowRemoved] = useState(false);
+  const [leadFilter, setLeadFilter] = useState("all");
   const [balance, setBalance] = useState<ApifyBalance | null>(null);
   const [balanceLoading, setBalanceLoading] = useState(true);
   const [balanceError, setBalanceError] = useState("");
@@ -249,6 +270,7 @@ function ProspectingPage() {
   const totalFound = searches.filter(s => s.status === "succeeded").reduce((sum, s) => sum + (s.results || []).filter(p => !p._wave_removed).length, 0);
   const availableCount = searches.reduce((sum, s) => sum + (s.results || []).filter(p => !p._wave_removed && (p._wave_status || "available") === "available").length, 0);
   const contactedCount = searches.reduce((sum, s) => sum + (s.results || []).filter(p => !p._wave_removed && p._wave_status === "contacted").length, 0);
+  const noWebsiteCount = searches.reduce((sum, s) => sum + (s.results || []).filter(p => !p._wave_removed && !hasWebsite(p)).length, 0);
 
   return (
     <main className="min-h-[calc(100vh-3.5rem)] bg-[#f6f9fd] px-4 py-7 text-slate-800 sm:px-7 sm:py-10">
@@ -329,7 +351,13 @@ function ProspectingPage() {
           {loadingHistory ? <div className="rounded-xl border bg-white p-8 text-center text-sm text-slate-500">Carregando histórico...</div> :
             searches.length === 0 ? <div className="rounded-2xl border border-dashed bg-white p-10 text-center"><Search className="mx-auto size-9 text-slate-300" /><h3 className="mt-3 font-semibold">Nenhuma pesquisa ainda</h3><p className="mt-1 text-sm text-slate-500">Faça sua primeira busca para montar sua lista de oportunidades.</p></div> :
             <div className="space-y-4">{searches.map(search => {
-              const places = (search.results || []).map((place, index) => ({ place, index })).filter(({ place }) => showRemoved || !place._wave_removed);
+              const places = (search.results || []).map((place, index) => ({ place, index })).filter(({ place }) => (showRemoved || !place._wave_removed) && (
+                leadFilter === "all" ||
+                (leadFilter === "no_site" && !hasWebsite(place)) ||
+                (leadFilter === "with_site" && hasWebsite(place)) ||
+                (leadFilter === "with_phone" && Boolean(place.phone)) ||
+                (leadFilter === "opportunity" && isWaveOpportunity(place))
+              ));
               return <article key={search.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-slate-50/80 px-5 py-4">
                   <div><h3 className="font-bold">{termOf(search)} <span className="font-normal text-slate-500">· {search.location_query}</span></h3><p className="mt-1 text-xs text-slate-500">{new Date(search.created_at).toLocaleString("pt-BR")} · Raio: {radiusOf(search) ? radiusOf(search) + " km" : "não registrado"} · {search.result_count} resultado(s)</p></div>
@@ -350,6 +378,13 @@ function ProspectingPage() {
                     </div>
                     {place.address && <p className="mt-3 flex items-start gap-2 text-xs text-slate-600"><MapPin className="mt-0.5 size-3.5 shrink-0" />{place.address}</p>}
                     {place.phone && <p className="mt-2 flex items-center gap-2 text-xs text-slate-700"><Phone className="size-3.5 shrink-0" />{place.phone}</p>}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span className={"rounded-full px-2 py-1 text-[10px] font-semibold " + (hasWebsite(place) ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>{hasWebsite(place) ? "Tem site" : "Sem site informado"}</span>
+                      {placeRating(place) !== null && <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-800">★ {placeRating(place)?.toFixed(1)}{reviewCount(place) !== null ? " · " + reviewCount(place) + " avaliações" : ""}</span>}
+                      {businessCondition(place) && <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">{businessCondition(place)}</span>}
+                      {isWaveOpportunity(place) && <span className="rounded-full bg-sky-50 px-2 py-1 text-[10px] font-semibold text-sky-700">Possível oportunidade Wave</span>}
+                    </div>
+                    {!hasWebsite(place) && <p className="mt-2 text-[11px] leading-4 text-slate-500">A busca não retornou um site para este perfil. Isso não confirma que o estabelecimento não tenha site.</p>}
                     <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold">
                       {place.phone && <a href={"tel:" + place.phone} className="text-sky-700 hover:underline">Ligar</a>}
                       {digits.length >= 10 && <a href={"https://wa.me/" + (digits.startsWith("55") ? digits : "55" + digits)} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">WhatsApp</a>}
