@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Search, MapPin, Phone, Globe, ExternalLink, RefreshCw, Trash2, CheckCircle2, Clock3, Building2, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -56,6 +56,7 @@ function ProspectingPage() {
   const loadHistory = useCallback(async () => {
     const { data, error } = await db.from("wave_prospecting_searches").select("*").order("created_at", { ascending: false }).limit(50);
     if (error) {
+      setLoadingHistory(false);
       toast.error("Não foi possível carregar o histórico salvo.");
       return [] as SavedSearch[];
     }
@@ -319,6 +320,6 @@ function ProspectingPage() {
   );
 }
 
-function Summary({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+function Summary({ icon, label, value }: { icon: ReactNode; label: string; value: number }) {
   return <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-4"><div className="rounded-xl bg-sky-50 p-3 text-sky-700">{icon}</div><div><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums">{value}</p></div></div>;
 }
