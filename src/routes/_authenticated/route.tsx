@@ -34,8 +34,10 @@ function PersistentSidebar() {
 
   const sidebarContent = (
     <>
-      <div className="flex items-center justify-between px-3 pb-4">
-        <span className="text-[11px] font-bold uppercase tracking-[.18em] text-slate-400">{expanded ? "Navegação" : "Wave"}</span>
+      <div className="flex items-center justify-end px-1 pb-4">
+        <button type="button" onClick={toggleExpanded} className="hidden rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-sky-700 lg:inline-flex" aria-label={expanded ? "Ocultar barra lateral" : "Mostrar barra lateral"} title={expanded ? "Ocultar barra lateral" : "Mostrar barra lateral"}>
+          {expanded ? <PanelLeftClose className="size-5" /> : <PanelLeftOpen className="size-5" />}
+        </button>
         <button type="button" onClick={() => setMobileOpen(false)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Fechar menu"><X className="size-4" /></button>
       </div>
       <nav aria-label="Navegação principal" className="space-y-1">
@@ -63,12 +65,7 @@ function PersistentSidebar() {
     {mobileOpen && <button type="button" aria-label="Fechar menu" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-slate-950/35 lg:hidden" />}
     <aside className={"fixed bottom-0 left-0 top-14 z-40 flex flex-col border-r border-slate-200/80 bg-white/95 px-3 py-5 shadow-[8px_0_30px_rgba(15,23,42,.04)] backdrop-blur-xl transition-all duration-200 " + (expanded ? "w-64" : "w-[76px]") + " " + (mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0")}>
       {sidebarContent}
-      <button type="button" onClick={toggleExpanded} className="mt-4 hidden min-h-10 items-center gap-3 rounded-xl border border-slate-200 px-3 text-xs font-semibold text-slate-500 hover:bg-slate-50 lg:flex" aria-label={expanded ? "Ocultar barra lateral" : "Mostrar barra lateral"}>
-        {expanded ? <PanelLeftClose className="size-4" /> : <PanelLeftOpen className="size-4" />}
-        {expanded && "Ocultar menu"}
-      </button>
     </aside>
-    {!expanded && <button type="button" onClick={toggleExpanded} className="fixed bottom-5 left-[86px] z-30 hidden rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 shadow-md hover:bg-slate-50 lg:block" aria-label="Mostrar barra lateral" title="Mostrar menu"><PanelLeftOpen className="size-4" /></button>}
     <div className={"hidden lg:block " + (expanded ? "w-64 shrink-0" : "w-[76px] shrink-0")} />
   </>;
 }
