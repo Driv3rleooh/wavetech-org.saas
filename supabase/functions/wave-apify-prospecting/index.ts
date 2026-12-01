@@ -49,6 +49,37 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = body?.action;
 
+    if (action === "balance") {
+      const response = await fetch("https://api.apify.com/v2/users/me/limits", {
+        headers: { "Authorization": `Bearer ${APIFY_TOKEN}` },
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        return json({
+          error: "Não foi possível consultar o saldo da Apify.",
+          details: result?.error?.message ?? "A API da Apify recusou a consulta.",
+          providerStatus: response.status,
+        }, response.status);
+      }
+
+      const data = result?.data ?? {};
+      const limitUsd = Number(data?.limits?.maxMonthlyUsageUsd);
+      const usedUsd = Number(data?.current?.monthlyUsageUsd);
+      const hasLimit = Number.isFinite(limitUsd);
+      const hasUsage = Number.isFinite(usedUsd);
+      return json({
+        ok: true,
+        balance: {
+          limitUsd: hasLimit ? limitUsd : null,
+          usedUsd: hasUsage ? usedUsd : null,
+          remainingUsd: hasLimit && hasUsage ? Math.max(0, limitUsd - usedUsd) : null,
+          monthlyUsageCycle: data?.monthlyUsageCycle ?? null,
+          plan: data?.plan ?? null,
+          updatedAt: new Date().toISOString(),
+        },
+      });
+    }
+
     if (action === "start") {
       const locationQuery = typeof body.locationQuery === "string" ? body.locationQuery.trim() : "";
       const searchStringsArray = Array.isArray(body.searchStringsArray)
