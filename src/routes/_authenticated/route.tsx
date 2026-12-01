@@ -5,11 +5,11 @@ import { supabase } from "@/integrations/supabase/client";
 
 const navigation = [
   { label: "Início", to: "/", icon: Home },
+  { label: "Meu perfil", to: "/profile", icon: UserRound },
   { label: "Projetos", to: "/projects", icon: BriefcaseBusiness },
-  { label: "Web Cartões", to: "/web-cards", icon: QrCode },
   { label: "Clientes", to: "/clients", icon: Users },
   { label: "Prospecção", to: "/prospecting", icon: Search },
-  { label: "Meu perfil", to: "/profile", icon: UserRound },
+  { label: "Web Card", to: "/web-cards", icon: QrCode },
 ] as const;
 
 function PersistentSidebar() {
@@ -50,11 +50,11 @@ function PersistentSidebar() {
           </Link>;
         })}
       </nav>
-      {expanded && <div className="mt-auto rounded-xl border border-sky-100 bg-gradient-to-br from-cyan-50 to-blue-50 p-3">
-        <p className="text-xs font-bold text-slate-700">Precisa de ajuda?</p>
-        <p className="mt-1 text-[11px] leading-4 text-slate-500">Fale com o suporte da Wave pelo WhatsApp.</p>
-        <a href="https://wa.me/5541995821280" target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-sky-700 hover:underline"><MessageCircle className="size-4" /> Falar com suporte</a>
-      </div>}
+      <a href="https://wa.me/5541995821280" target="_blank" rel="noreferrer" title={!expanded ? "Suporte" : undefined}
+        className="mt-auto flex min-h-11 items-center gap-3 rounded-xl border border-sky-100 bg-gradient-to-r from-cyan-50 to-blue-50 px-3 py-2.5 text-sm font-semibold text-sky-800 hover:from-cyan-100 hover:to-blue-100">
+        <MessageCircle className="size-[18px] shrink-0" />
+        {expanded && <span>Suporte</span>}
+      </a>
     </>
   );
 
