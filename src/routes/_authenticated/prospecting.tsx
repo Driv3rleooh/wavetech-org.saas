@@ -6,6 +6,15 @@ import { supabase } from "@/integrations/supabase/client";
 
 type LeadStatus = "available" | "contacted" | "not_fit";
 type Place = Record<string, any> & { _wave_status?: LeadStatus; _wave_removed?: boolean };
+type ApifyBalance = {
+  limitUsd: number | null;
+  usedUsd: number | null;
+  remainingUsd: number | null;
+  monthlyUsageCycle: { startAt?: string; endAt?: string } | null;
+  plan: { description?: string; id?: string; monthlyUsageCreditsUsd?: number } | null;
+  updatedAt: string;
+};
+
 type SavedSearch = {
   id: string;
   location_query: string;
@@ -52,6 +61,9 @@ function ProspectingPage() {
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [searching, setSearching] = useState(false);
   const [showRemoved, setShowRemoved] = useState(false);
+  const [balance, setBalance] = useState<ApifyBalance | null>(null);
+  const [balanceLoading, setBalanceLoading] = useState(true);
+  const [balanceError, setBalanceError] = useState("");
 
   const loadHistory = useCallback(async () => {
     const { data, error } = await db.from("wave_prospecting_searches").select("*").order("created_at", { ascending: false }).limit(50);
@@ -64,6 +76,21 @@ function ProspectingPage() {
     setSearches(rows);
     setLoadingHistory(false);
     return rows;
+  }, []);
+
+  const refreshBalance = useCallback(async () => {
+    setBalanceLoading(true);
+    setBalanceError("");
+    const { data, error } = await supabase.functions.invoke("wave-apify-prospecting", {
+      body: { action: "balance" },
+    });
+    if (error || !data?.ok || !data?.balance) {
+      setBalanceError(data?.error || error?.message || "Saldo indisponível no momento.");
+      setBalanceLoading(false);
+      return;
+    }
+    setBalance(data.balance as ApifyBalance);
+    setBalanceLoading(false);
   }, []);
 
   const updateSearch = async (id: string, patch: Partial<SavedSearch>) => {
@@ -139,6 +166,10 @@ function ProspectingPage() {
     return () => { active = false; };
   }, [loadHistory]);
 
+  useEffect(() => {
+    void refreshBalance();
+  }, [refreshBalance]);
+
   const startSearch = async (event: FormEvent) => {
     event.preventDefault();
     if (searching || !location.trim() || !niche.trim()) return;
@@ -189,6 +220,7 @@ function ProspectingPage() {
       toast.error(error instanceof Error ? error.message : "Erro inesperado ao pesquisar.");
     } finally {
       await loadHistory();
+      await refreshBalance();
       setSearching(false);
     }
   };
@@ -226,6 +258,31 @@ function ProspectingPage() {
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Prospecção</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">Pesquise empresas por nicho e distância, organize os contatos e acompanhe quem ainda está disponível e quem você já abordou.</p>
         </div>
+
+        <section className="mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[.16em] text-slate-500">Conta Apify · saldo real</p>
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h2 className="text-3xl font-bold tabular-nums text-slate-900">
+                  {balanceLoading ? "Consultando..." : balance?.remainingUsd !== null && balance?.remainingUsd !== undefined ? balance.remainingUsd.toLocaleString("en-US", { style: "currency", currency: "USD" }) : "—"}
+                </h2>
+                <span className="text-sm text-slate-500">disponível no ciclo atual</span>
+              </div>
+              {balanceError && <p className="mt-2 text-sm text-rose-700">{balanceError}</p>}
+              {balance && <p className="mt-2 text-xs text-slate-500">
+                Utilizado: {balance.usedUsd !== null ? balance.usedUsd.toLocaleString("en-US", { style: "currency", currency: "USD" }) : "—"}
+                {" · "}Limite: {balance.limitUsd !== null ? balance.limitUsd.toLocaleString("en-US", { style: "currency", currency: "USD" }) : "não informado"}
+              </p>}
+              {balance?.monthlyUsageCycle?.endAt && <p className="mt-1 text-xs text-slate-500">Ciclo encerra em {new Date(balance.monthlyUsageCycle.endAt).toLocaleDateString("pt-BR")}</p>}
+              {balance?.updatedAt && <p className="mt-1 text-[11px] text-slate-400">Atualizado em {new Date(balance.updatedAt).toLocaleString("pt-BR")}</p>}
+            </div>
+            <button onClick={() => void refreshBalance()} disabled={balanceLoading} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+              <RefreshCw className={"size-4 " + (balanceLoading ? "animate-spin" : "")} /> Atualizar saldo
+            </button>
+          </div>
+          <p className="mt-3 text-xs leading-5 text-slate-500">Consulta direta à API oficial da Apify. Este valor representa o limite de consumo restante do ciclo, não dinheiro sacável. O teto de US$ 0,50 por pesquisa é um limite separado.</p>
+        </section>
 
         <section className="mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-4 flex items-center gap-3">
