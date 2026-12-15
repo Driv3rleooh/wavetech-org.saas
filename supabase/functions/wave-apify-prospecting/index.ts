@@ -80,6 +80,49 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "density-start") {
+      const locationQuery = typeof body.locationQuery === "string" ? body.locationQuery.trim() : "";
+      const searchStringsArray = Array.isArray(body.searchStringsArray)
+        ? [...new Set(body.searchStringsArray.filter((v: unknown) => typeof v === "string" && v.trim()).map((v: string) => v.trim()))].slice(0, 6)
+        : [];
+      const radiusKm = Number(body.radiusKm);
+      if (!locationQuery || searchStringsArray.length < 1) return json({ error: "Informe uma região e ao menos um tipo de comércio." }, 400);
+      if (!Number.isInteger(radiusKm) || radiusKm < 1 || radiusKm > 25) return json({ error: "O raio deve ser entre 1 e 25 km." }, 400);
+
+      const customGeolocation = await makeRadiusPolygon(locationQuery, radiusKm);
+      const densityMaxPlacesPerSearch = 20;
+      const densityMaxChargeUsd = "0.50";
+      const response = await fetch(`https://api.apify.com/v2/acts/${ACTOR_ID}/runs?maxTotalChargeUsd=${densityMaxChargeUsd}`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${APIFY_TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          searchStringsArray,
+          countryCode: "BR",
+          customGeolocation,
+          maxCrawledPlacesPerSearch: densityMaxPlacesPerSearch,
+          language: "pt-BR",
+          scrapeSocialMediaProfiles: { facebooks: false, instagrams: false, youtubes: false, tiktoks: false, twitters: false },
+          maximumLeadsEnrichmentRecords: 0,
+          maxCompetitorsToAnalyze: 0,
+          maxReviews: 0,
+          maxImages: 0,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) return json({ error: "A Apify não aceitou o mapeamento da região.", providerStatus: response.status, details: result?.error?.message ?? result?.message ?? "Erro no Actor." }, response.status);
+      return json({
+        ok: true,
+        runId: result.data?.id,
+        status: result.data?.status,
+        datasetId: result.data?.defaultDatasetId,
+        maxPlacesPerCategory: densityMaxPlacesPerSearch,
+        categories: searchStringsArray,
+        maxChargeUsd: densityMaxChargeUsd,
+        radiusKm,
+        message: "Mapeamento comercial iniciado.",
+      }, 202);
+    }
+
     if (action === "start") {
       const locationQuery = typeof body.locationQuery === "string" ? body.locationQuery.trim() : "";
       const searchStringsArray = Array.isArray(body.searchStringsArray)
