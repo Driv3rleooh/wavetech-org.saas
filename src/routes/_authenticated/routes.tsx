@@ -197,7 +197,7 @@ function RoutesPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro inesperado ao mapear a região.");
     } finally {
-      await loadDensity();
+      await load();
       setSearching(false);
     }
   };
@@ -262,7 +262,7 @@ function RoutesPage() {
           </form>
         </section>
 
-        {densitySearches.length > 0 && <div className="mb-5 flex flex-wrap items-center gap-3"><label className="text-sm font-semibold">Mapeamentos salvos<select value={activeSearch?.id || ""} onChange={event => setActiveId(event.target.value)} className="ml-2 h-10 max-w-[min(80vw,520px)] rounded-lg border border-slate-200 bg-white px-3 font-normal">{densitySearches.map(item => <option key={item.id} value={item.id}>{item.location_query} · {new Date(item.created_at).toLocaleString("pt-BR")}</option>)}</select></label><button onClick={() => { void load(); void loadDensity(); }} className="inline-flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs font-semibold"><RefreshCw className="size-3.5" /> Atualizar</button></div>}
+        {densitySearches.length > 0 && <div className="mb-5 flex flex-wrap items-center gap-3"><label className="text-sm font-semibold">Mapeamentos salvos<select value={activeSearch?.id || ""} onChange={event => setActiveId(event.target.value)} className="ml-2 h-10 max-w-[min(80vw,520px)] rounded-lg border border-slate-200 bg-white px-3 font-normal">{densitySearches.map(item => <option key={item.id} value={item.id}>{item.location_query} · {new Date(item.created_at).toLocaleString("pt-BR")}</option>)}</select></label><button onClick={() => { void load(); void load(); }} className="inline-flex h-9 items-center gap-2 rounded-lg border bg-white px-3 text-xs font-semibold"><RefreshCw className="size-3.5" /> Atualizar</button></div>}
 
         {activeSearch && activeSearch.status !== "succeeded" && <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-5"><div className="flex items-center gap-2 font-semibold text-amber-900">{activeSearch.status === "failed" ? "Mapeamento não concluído" : <><Loader2 className="size-4 animate-spin" /> Mapeamento em andamento</>}</div><p className="mt-1 text-sm text-amber-800">{activeSearch.error_message || "A coleta está sendo processada. Os resultados serão salvos automaticamente."}</p>{activeSearch.status === "running" && <button onClick={() => void pollRun(activeSearch, true)} className="mt-3 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900">Retomar coleta</button>}</section>}
 
