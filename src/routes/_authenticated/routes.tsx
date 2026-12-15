@@ -97,25 +97,14 @@ function RoutesPage() {
     setLoading(true);
     const { data, error } = await db.from("wave_prospecting_searches")
       .select("id, location_query, search_terms, status, results, created_at, apify_run_id, dataset_id, error_message")
-      .eq("status", "succeeded").order("created_at", { ascending: false }).limit(100);
+      .order("created_at", { ascending: false }).limit(100);
     if (error) toast.error("Não foi possível carregar os estabelecimentos salvos.");
     else setSearches((data ?? []) as SavedSearch[]);
     setLoading(false);
   }, []);
 
-  const loadDensity = useCallback(async () => {
-    const { data, error } = await db.from("wave_prospecting_searches")
-      .select("id, location_query, search_terms, status, results, created_at, apify_run_id, dataset_id, error_message")
-      .contains("search_terms", [DENSITY_TAG]).order("created_at", { ascending: false }).limit(30);
-    if (!error) {
-      const rows = (data ?? []) as SavedSearch[];
-      setSearches(current => [...current.filter(item => !item.search_terms?.includes(DENSITY_TAG)), ...rows]
-        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-      if (!activeId && rows[0]) setActiveId(rows[0].id);
-    }
-  }, [activeId]);
-
-  useEffect(() => { void load(); void loadDensity(); }, [load, loadDensity]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!activeId && densitySearches[0]) setActiveId(densitySearches[0].id); }, [activeId, densitySearches]);
 
   const densitySearches = useMemo(() => searches.filter(item => item.search_terms?.includes(DENSITY_TAG)), [searches]);
   const activeSearch = densitySearches.find(item => item.id === activeId) || densitySearches[0] || null;
@@ -139,9 +128,12 @@ function RoutesPage() {
     .sort((a, b) => Number(a.place._wave_route_order || 0) - Number(b.place._wave_route_order || 0)), [allPlaces, activeSearch]);
 
   const updateResults = async (search: SavedSearch, results: Place[]) => {
-    const { error } = await db.from("wave_prospecting_searches").update({ results, result_count: results.length, updated_at: new Date().toISOString() }).eq("id", search.id);
+    const previous = search.results || [];
+    let visibleIndex = 0;
+    const merged = previous.map(old => old?._wave_removed ? old : (results[visibleIndex++] ?? old));
+    const { error } = await db.from("wave_prospecting_searches").update({ results: merged, result_count: merged.length, updated_at: new Date().toISOString() }).eq("id", search.id);
     if (error) { toast.error("Não foi possível salvar a alteração."); return; }
-    setSearches(current => current.map(item => item.id === search.id ? { ...item, results } : item));
+    setSearches(current => current.map(item => item.id === search.id ? { ...item, results: merged } : item));
   };
 
   const pollRun = async (search: SavedSearch, wait: boolean) => {
@@ -159,7 +151,7 @@ function RoutesPage() {
         const results = (Array.isArray(response.data.results) ? response.data.results : []).map((place: Place) => ({ ...place, _wave_status: place._wave_status || "available", _wave_removed: false }));
         const { error } = await db.from("wave_prospecting_searches").update({ status: "succeeded", dataset_id: datasetId, results, result_count: results.length, completed_at: new Date().toISOString(), error_message: null, updated_at: new Date().toISOString() }).eq("id", search.id);
         if (error) toast.error("Os resultados foram coletados, mas não foi possível salvá-los.");
-        else { toast.success(results.length + " estabelecimentos mapeados e salvos."); await loadDensity(); }
+        else { toast.success(results.length + " estabelecimentos mapeados e salvos."); await load(); }
         return;
       }
       if (["FAILED", "ABORTED", "TIMED-OUT"].includes(state)) {
@@ -202,6 +194,7 @@ function RoutesPage() {
       setActiveId(row.id);
       setSearches(current => [saved, ...current]);
       await pollRun(saved, true);
+      setActiveId(row.id);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Erro inesperado ao mapear a região.");
     } finally {
