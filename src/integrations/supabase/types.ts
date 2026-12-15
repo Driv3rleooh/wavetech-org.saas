@@ -15,16 +15,44 @@ export type Database = {
   public: {
     Tables: {
       clients: {
-        Row: { id:string; user_id:string; name:string; phone:string|null; business_name:string; email:string|null; created_at:string; updated_at:string };
-        Insert: { id?:string; user_id:string; name:string; phone?:string|null; business_name:string; email?:string|null; created_at?:string; updated_at?:string };
-        Update: { id?:string; user_id?:string; name?:string; phone?:string|null; business_name?:string; email?:string|null; created_at?:string; updated_at?:string };
-        Relationships: [];
+        Row: {
+          business_name: string
+          created_at: string
+          email: string | null
+          id: string
+          name: string
+          phone: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_name: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name: string
+          phone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          business_name?: string
+          created_at?: string
+          email?: string | null
+          id?: string
+          name?: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       menu_projects: {
         Row: {
-          client_id: string | null
           address: string | null
           business_name: string
+          client_id: string | null
           client_name: string
           created_at: string
           email: string | null
@@ -39,10 +67,11 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          client_id?: string | null
           address?: string | null
           business_name: string
+          client_id?: string | null
           client_name: string
           created_at?: string
           email?: string | null
@@ -60,6 +89,7 @@ export type Database = {
         Update: {
           address?: string | null
           business_name?: string
+          client_id?: string | null
           client_name?: string
           created_at?: string
           email?: string | null
@@ -74,13 +104,15 @@ export type Database = {
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
-      }
-      web_cards: {
-        Row: { id:string; project_id:string; user_id:string; slug:string; business_name:string; tagline:string; cover_image:string|null; logo_image:string|null; background_color:string; surface_color:string; button_color:string; text_color:string; muted_text_color:string; button_style:string; font_family:string; options:Json; status:string; created_at:string; updated_at:string };
-        Insert: { id?:string; project_id:string; user_id:string; slug:string; business_name:string; tagline?:string; cover_image?:string|null; logo_image?:string|null; background_color?:string; surface_color?:string; button_color?:string; text_color?:string; muted_text_color?:string; button_style?:string; font_family?:string; options?:Json; status?:string; created_at?:string; updated_at?:string };
-        Update: { id?:string; project_id?:string; user_id?:string; slug?:string; business_name?:string; tagline?:string; cover_image?:string|null; logo_image?:string|null; background_color?:string; surface_color?:string; button_color?:string; text_color?:string; muted_text_color?:string; button_style?:string; font_family?:string; options?:Json; status?:string; created_at?:string; updated_at?:string };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "menu_projects_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
@@ -89,6 +121,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -102,6 +135,133 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      wave_prospecting_searches: {
+        Row: {
+          apify_run_id: string | null
+          completed_at: string | null
+          created_at: string
+          dataset_id: string | null
+          error_message: string | null
+          id: string
+          location_query: string
+          max_charge_usd: number
+          result_count: number
+          results: NonNullable<Json>
+          search_terms: string[]
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          apify_run_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          dataset_id?: string | null
+          error_message?: string | null
+          id?: string
+          location_query: string
+          max_charge_usd?: number
+          result_count?: number
+          results?: NonNullable<Json>
+          search_terms?: string[]
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          apify_run_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          dataset_id?: string | null
+          error_message?: string | null
+          id?: string
+          location_query?: string
+          max_charge_usd?: number
+          result_count?: number
+          results?: NonNullable<Json>
+          search_terms?: string[]
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      web_cards: {
+        Row: {
+          background_color: string
+          business_name: string
+          button_color: string
+          button_style: string
+          cover_image: string | null
+          created_at: string
+          font_family: string
+          id: string
+          logo_image: string | null
+          muted_text_color: string
+          options: NonNullable<Json>
+          project_id: string
+          slug: string
+          status: string
+          surface_color: string
+          tagline: string
+          text_color: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          background_color?: string
+          business_name: string
+          button_color?: string
+          button_style?: string
+          cover_image?: string | null
+          created_at?: string
+          font_family?: string
+          id?: string
+          logo_image?: string | null
+          muted_text_color?: string
+          options?: NonNullable<Json>
+          project_id: string
+          slug: string
+          status?: string
+          surface_color?: string
+          tagline?: string
+          text_color?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          background_color?: string
+          business_name?: string
+          button_color?: string
+          button_style?: string
+          cover_image?: string | null
+          created_at?: string
+          font_family?: string
+          id?: string
+          logo_image?: string | null
+          muted_text_color?: string
+          options?: NonNullable<Json>
+          project_id?: string
+          slug?: string
+          status?: string
+          surface_color?: string
+          tagline?: string
+          text_color?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "web_cards_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "menu_projects"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
