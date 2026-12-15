@@ -80,6 +80,19 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "geocode") {
+      const locationQuery = typeof body.locationQuery === "string" ? body.locationQuery.trim() : "";
+      if (!locationQuery) return json({ error: "Informe uma cidade ou região." }, 400);
+      const query = new URLSearchParams({ q: locationQuery, format: "jsonv2", limit: "1", countrycodes: "br" });
+      const response = await fetch("https://nominatim.openstreetmap.org/search?" + query.toString(), {
+        headers: { "User-Agent": "WaveProspecting/1.0 (business prospecting app)" },
+      });
+      if (!response.ok) return json({ error: "Não foi possível localizar a região." }, 502);
+      const matches = await response.json();
+      if (!Array.isArray(matches) || !matches[0]) return json({ error: "Região não encontrada. Informe cidade e estado." }, 404);
+      return json({ ok: true, location: { lat: Number(matches[0].lat), lng: Number(matches[0].lon), displayName: matches[0].display_name } });
+    }
+
     if (action === "density-start") {
       const locationQuery = typeof body.locationQuery === "string" ? body.locationQuery.trim() : "";
       const searchStringsArray = Array.isArray(body.searchStringsArray)
@@ -166,7 +179,9 @@ Deno.serve(async (req: Request) => {
     if (action === "results") {
       const datasetId = typeof body.datasetId === "string" ? body.datasetId.trim() : "";
       if (!datasetId) return json({ error: "Informe datasetId." }, 400);
-      const response = await fetch(`https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?format=json&clean=true&limit=${MAX_PLACES_PER_SEARCH}`, { headers: { "Authorization": `Bearer ${APIFY_TOKEN}` } });
+      const requestedLimit = Number(body.maxItems);
+      const resultLimit = Number.isInteger(requestedLimit) ? Math.min(120, Math.max(1, requestedLimit)) : MAX_PLACES_PER_SEARCH;
+      const response = await fetch(`https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?format=json&clean=true&limit=${resultLimit}`, { headers: { "Authorization": `Bearer ${APIFY_TOKEN}` } });
       const result = await response.json();
       if (!response.ok) return json({ error: "Não foi possível buscar os resultados.", details: result?.error?.message ?? "Erro na Apify." }, response.status);
       return json({ ok: true, count: Array.isArray(result) ? result.length : 0, results: Array.isArray(result) ? result : [] });
