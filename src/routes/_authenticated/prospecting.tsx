@@ -93,7 +93,7 @@ function ProspectingPage() {
       toast.error("Não foi possível carregar o histórico salvo.");
       return [] as SavedSearch[];
     }
-    const rows = (data ?? []) as SavedSearch[];
+    const rows = ((data ?? []) as SavedSearch[]).filter(row => !(row.search_terms || []).includes("__wave_density_v1"));
     setSearches(rows);
     setLoadingHistory(false);
     return rows;
