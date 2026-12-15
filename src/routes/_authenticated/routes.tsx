@@ -104,9 +104,8 @@ function RoutesPage() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (!activeId && densitySearches[0]) setActiveId(densitySearches[0].id); }, [activeId, densitySearches]);
-
   const densitySearches = useMemo(() => searches.filter(item => item.search_terms?.includes(DENSITY_TAG)), [searches]);
+  useEffect(() => { if (!activeId && densitySearches[0]) setActiveId(densitySearches[0].id); }, [activeId, densitySearches]);
   const activeSearch = densitySearches.find(item => item.id === activeId) || densitySearches[0] || null;
   const allPlaces = useMemo(() => (activeSearch?.results || []).filter(place => !place._wave_removed), [activeSearch]);
   const withCoordinates = useMemo(() => allPlaces.filter(place => coordsOf(place)), [allPlaces]);
@@ -156,7 +155,7 @@ function RoutesPage() {
       }
       if (["FAILED", "ABORTED", "TIMED-OUT"].includes(state)) {
         await db.from("wave_prospecting_searches").update({ status: "failed", error_message: "Coleta terminou com status " + state }).eq("id", search.id);
-        toast.error("A coleta não foi concluída."); await loadDensity(); return;
+        toast.error("A coleta não foi concluída."); await load(); return;
       }
       if (!wait) return;
       await new Promise(resolve => window.setTimeout(resolve, 5000));
